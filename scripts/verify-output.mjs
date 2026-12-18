@@ -10,6 +10,7 @@ const pages = [
   ['manifest/index.html', 'rinspace.yaml'],
   ['projects/index.html', '开源项目'],
   ['authoring/index.html', '编写文档'],
+  ['friends/index.html', '友情链接'],
 ];
 
 for (const [path, heading] of pages) {
