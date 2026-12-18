@@ -1,15 +1,30 @@
 ---
-title: 芥子环技术文档
-description: 了解芥子环的产品结构、开源项目和文档维护方式。
+title: 芥子环使用指南
+description: 表世界用来写文章、编书和阅读作品。里世界用来发动态、关注和交流。
 ---
 
-芥子环围绕文章、书籍与标签组织内容，支持 Markdown、LaTeX、Typst、在线编辑与 Git。
+## 切换表里世界
 
-## 文档
+点击左上角的**圆形站标**，在[表世界](https://rinspace.com/)和[里世界](https://rinspace.com/?world=inner)之间切换。站标旁的**芥子环**文字返回当前世界的首页。
 
-<Cards>
-  <Card title="系统架构" href="/architecture" description="主要服务、职责边界与内容链路。" />
-  <Card title="内容创作" href="/creation" description="文章和书籍的编辑与发布。" />
-  <Card title="开源项目" href="/projects" description="芥子环开源仓库。" />
-  <Card title="编写文档" href="/authoring" description="在 GitHub 上维护本站内容。" />
-</Cards>
+## 创建文章或书籍
+
+1. 登录表世界，点击导航栏的 **＋（创作）**。窄屏下打开 **… → 创作**。
+2. 选择**文章**或**书籍**，再选 **Markdown**、**LaTeX** 或 **Typst**。
+3. TeXlyre 自动打开新草稿。未命名时，项目显示作品编号。
+
+[六种写作方式的区别](./creation.mdx) · [从第一章开始写 Markdown 书籍](./markdown-book.mdx)
+
+## 写作与发布
+
+1. Markdown 文章直接在 `main.md` 写正文。新建 Markdown 书籍后，从自动打开的第一章开始写。
+2. 点击编辑器右上角的**发布（Publish）**，在**项目名称**中填写文章标题或书名。描述、封面和标签选填。
+3. 将**发布状态**改为**已发布**，点击**发布**。保留**草稿**时，按钮为**保存草稿**。
+
+继续写作时，在 [TeXlyre 项目页](https://rinspace.com/editor/)打开原项目。修改后再次发布。用 Git 修改作品资料见 [rinspace.yaml](./manifest.mdx)。
+
+## 查看 PDF
+
+在电脑上，右键点击首页的文章标题或书籍封面，选择**查看 PDF**。键盘操作时，用 `Tab` 聚焦标题或封面，按 `Shift + F10` 打开菜单。
+
+已生成 PDF 的作品才有这个入口。手机上打开作品详情，选择**查看 PDF**。

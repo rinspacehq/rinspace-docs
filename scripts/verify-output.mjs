@@ -3,9 +3,11 @@ import { readFile, stat } from 'node:fs/promises';
 
 const root = new URL('../out/', import.meta.url);
 const pages = [
-  ['index.html', '芥子环技术文档'],
+  ['index.html', '芥子环使用指南'],
   ['architecture/index.html', '系统架构'],
-  ['creation/index.html', '内容创作'],
+  ['creation/index.html', '文章与书籍'],
+  ['markdown-book/index.html', '写 Markdown 书籍'],
+  ['manifest/index.html', 'rinspace.yaml'],
   ['projects/index.html', '开源项目'],
   ['authoring/index.html', '编写文档'],
 ];

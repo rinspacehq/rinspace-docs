@@ -1,0 +1,54 @@
+---
+title: rinspace.yaml
+description: 文章和书籍的作品资料保存在仓库根目录的 rinspace.yaml。TeXlyre 的发布面板也会更新这个文件。
+---
+
+## Markdown 书籍示例
+
+```yaml
+title: "观察月亮"
+excerpt: "从认识月相到记录一个月的变化。"
+cover: ""
+tags: []
+status: draft
+```
+
+这本书的状态是草稿。用 Git 发布时，把最后一行改为 `status: published`，将资料和正文一起提交并推送。Markdown 文章使用相同的字段。
+
+## 作品资料
+
+| 字段 | 写法 |
+| --- | --- |
+| `title` | 文章标题或书名，最多 180 个字符。草稿可留空，发布时必填。 |
+| `excerpt` | 简介，最多 240 个字符。 |
+| `cover` | 封面相对仓库根目录的路径，如 `assets/cover.png`。图片与作品一起提交，支持 PNG、JPG、JPEG、WebP、GIF。 |
+| `tags` | 最多 6 个已有标签，每项最多 80 个字符，不能重复。可用唯一名称、标签短名（slug）或带引号的数字编号。 |
+| `status` | 必填。`draft` 保存草稿，`published` 发布作品。 |
+
+每个项目只有一份 `rinspace.yaml`。字段名后写冒号和空格。文字用双引号包住，空文本写 `""`，无标签写 `[]`。标题、简介和标签首尾不留空格。多个标签写作 `tags: ["数学", "物理"]`。数字编号也要加引号，例如 `tags: ["42"]`。
+
+## 入口文件
+
+`entry` 指定从哪个文件开始读取作品。`build.format` 可以省略，填写时须与入口匹配。
+
+| 格式 | 默认入口 | `build.format` |
+| --- | --- | --- |
+| Markdown | `main.md`，文章写正文，书籍列章节路径 | `markdown` |
+| LaTeX | `main.tex` | `latex` |
+| Typst | `main.typ` | `typst` |
+
+两项都省略时使用 `main.md`。只填 `build.format` 时使用对应的默认入口。Markdown 入口固定为 `main.md`，LaTeX 可指定 `.tex` 或 `.ltx` 文件，Typst 可指定 `.typ` 文件。
+
+例如，Typst 项目可在作品资料下方加上以下内容。
+
+```yaml
+entry: main.typ
+build:
+  format: typst
+```
+
+## 作品编号与源码权限
+
+新建文章和书籍只使用上面的字段。作品类型和编号由平台绑定到仓库。源码是否公开在发布面板的**源码可见性**中设置，私有仓库也能发布作品。
+
+旧项目保留原有的 `type`、`metadata`、`sourceVisibility` 和 `tags.primary` 结构。其中的 `metadata.rinspacePostId` 是作品编号，和模板版本一起由平台维护。
