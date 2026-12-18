@@ -1,3 +1,11 @@
 {
-  "pages": ["index", "architecture", "creation", "projects", "authoring"]
+  "pages": [
+    "index",
+    "creation",
+    "markdown-book",
+    "manifest",
+    "architecture",
+    "projects",
+    "authoring"
+  ]
 }

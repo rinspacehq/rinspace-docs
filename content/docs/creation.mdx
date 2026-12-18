@@ -1,14 +1,54 @@
 ---
-title: 内容创作
-description: 文章与书籍的源文件、编辑方式和发布链路。
+title: 文章与书籍
+description: 文章适合一篇读完的内容，书籍有目录和独立章节。
 ---
 
-文章与书籍支持 Markdown、LaTeX 和 Typst。项目源文件保存在 Git 仓库中。
+## 六种写作方式
 
-## 编辑方式
+在表世界点**创作**，先选文章或书籍，再选写作格式。
 
-新建项目时可选择在线编辑或 Git。两种方式操作同一个项目仓库。
+- **Markdown** 可以在可视化编辑器中直接写，也可以用纯文本标记标题、列表和引用。
+- **LaTeX** 用命令和宏包控制排版，适合已有 `.tex` 稿件或需要指定模板的作品。
+- **Typst** 用简短的标记和函数设置版式，适合自己定义页边距、编号和图表样式。
 
-## 发布结果
+| 类型与格式 | 适合的内容 | 从哪里开始写 |
+| --- | --- | --- |
+| 文章 · Markdown | 随笔、笔记、教程 | 在 `main.md` 直接写正文，用 `##` 和 `###` 分节。 |
+| 书籍 · Markdown | 连载、分章教程 | 从 `chapters/chapter-01.md` 开始，每章一个文件，目录在 `main.md`。 |
+| 文章 · LaTeX | 使用 LaTeX 宏包、公式和参考文献的论文 | 在 `sections/intro.tex` 写正文，用 `\section{引言}` 分节。 |
+| 书籍 · LaTeX | 使用 LaTeX 书籍模板的专著、教材 | 在 `chapters/chapter-01.tex` 写第一章，用 `\chapter{绪论}` 命名。 |
+| 文章 · Typst | 用 Typst 编排公式、图表和版面的报告 | 在 `sections/intro.typ` 写正文，用 `= 引言` 分节。 |
+| 书籍 · Typst | 多章共用一套 Typst 样式的讲义 | 在 `chapters/chapter-01.typ` 写第一章，用 `= 第一章` 和 `== 第一节` 分层。 |
 
-发布时，产品服务调用 Renderer 生成阅读结果。
+已有整本 PDF 时，选择**创作 → 书籍 → PDF**，上传文件。
+
+## Markdown 文章
+
+文章标题填在发布面板的**项目名称**里。`main.md` 不写一级标题 `#`，从正文开始，段落之间空一行。
+
+```markdown
+月亮每天看起来都不太一样。
+
+## 观察方法
+
+每天在同一地点记录月亮的形状。
+
+### 记录时间
+
+写下日期和当地时间。
+```
+
+书籍的 `main.md` 用来编排目录，具体操作见[写 Markdown 书籍](./markdown-book.mdx)。
+
+## LaTeX 和 Typst 的入口文件
+
+入口文件决定整篇作品的排版和各部分的顺序。新建第二章后，在第一章的引用下方加入对应的一行。
+
+- LaTeX 在 `main.tex` 中写 `\input{chapters/chapter-02}`，正文放在 `chapters/chapter-02.tex`。
+- Typst 在 `main.typ` 中写 `#include "chapters/chapter-02.typ"`，正文放在 `chapters/chapter-02.typ`。
+
+## 发布与源码权限
+
+点击**发布（Publish）**，填写**项目名称**。**发布状态**决定作品是草稿还是已发布，**源码可见性**决定谁能查看项目源文件。发布作品时可以保留私有源码。
+
+使用 Git 时，作品资料写在仓库根目录的 [rinspace.yaml](./manifest.mdx)。
