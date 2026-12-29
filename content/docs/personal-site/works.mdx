@@ -1,69 +1,75 @@
 ---
 title: 作品正文与 PDF
-description: 从作品编号取得文章 HTML、书籍目录与各节正文，按发布版本加载图片和 PDF。
+description: 读取文章 HTML、书籍各节与同版 PDF，处理公式、图片和版本变化。
 ---
 
-先从[作品列表](./index.mdx#作品列表)取得 `id`。公开请求使用 `https://rinspace.com`，示例中的 `11274` 是文章编号，`289` 是书籍编号。
+从[作品列表](./index.mdx#作品列表)取得 `type` 和 `id`。文章和书籍的详情包含列表字段和 `format`，另可包含 `publicationCommit` 与 `pdf`。
 
-## 作品详情
+| 返回内容 | 页面显示 |
+| --- | --- |
+| `format` 为 `html`，有 `pdf` | 网页正文和 PDF 阅读入口 |
+| `format` 为 `html`，无 `pdf` | 网页正文 |
+| `format` 为 `pdf` | 直接使用 `pdf.fileUrl` 打开阅读器 |
+
+## 文章
 
 ```bash
-curl -fsS 'https://rinspace.com/api/content/11274' -o detail.json
+curl -fsS https://rinspace.com/api/public/v1/articles/11274
+node personal-site.mjs lunifans article 11274 > article.json
 ```
 
-`GET /api/content/{id}` 同时适用于文章和书籍。返回单个对象。先核对 `id`、`authorUid`、`type` 和 `status`。只展示属于该作者、状态为 `published` 的作品。
+`type` 为 `article`。有网页版时，`html` 就是已发布的正文片段。页面标题取 `title`，作者以 `authorId` 对应[作者资料](./index.mdx#作者资料)的 `id`。
+
+## 书籍
+
+```bash
+curl -fsS https://rinspace.com/api/public/v1/books/289
+node personal-site.mjs lunifans book 289 > book.json
+```
+
+`type` 为 `book`。有网页版时，一次请求返回完整的 `sections`，数组顺序就是阅读顺序。每节有字符串编号 `id`、标题 `title`、层级 `level` 和正文片段 `html`。可用前三个字段生成目录，按同一顺序渲染正文。
+
+```js
+const response = await fetch('https://rinspace.com/api/public/v1/books/289');
+if (!response.ok) throw new Error('HTTP ' + response.status);
+const book = await response.json();
+
+if (book.format === 'html') {
+  for (const section of book.sections) {
+    console.log(section.id, section.title, section.level, section.html.length);
+  }
+}
+```
+
+一节可能包含多个小标题。合并到同一页时，为重复的 HTML `id` 加章节前缀，并同步修改节内的 `href="#…"`。阅读单元编号与 PDF 页码各自独立。
+
+## PDF
+
+`pdf` 直接提供当前公开版本的元数据。下载文件用响应中的 `fileUrl`，以芥子环站点根地址补全。
+
+```js
+if (book.pdf) {
+  const file = new URL(book.pdf.fileUrl, 'https://rinspace.com');
+  console.log(file.href, book.pdf.pages);
+}
+```
 
 | 字段 | 含义 |
 | --- | --- |
-| `title`、`excerpt`、`coverUrl` | 作品标题、简介、封面 |
-| `body` | 发布内容的封装，可能含源码、排版数据和阅读稿。不要将整个字段写进网页 |
-| `publicationCommit` | 与当前出版结果对应的仓库提交，部分旧作品没有此字段 |
-| `publicationPdf` | 有 PDF 时提供 `version` 与 `sha256`。文件地址另从 PDF 接口获取 |
-| `sourceVisibility` | 源码可见性。已公开的作品仍可能使用私有源码仓库 |
+| `version` | PDF 阅读版本，可和作品类型、编号一起保存阅读进度 |
+| `sha256`、`bytes` | 文件 SHA-256 小写十六进制摘要与字节数 |
+| `pages` | 总页数 |
+| `fileUrl` | 带版本和摘要的站内文件路径 |
 
-## 文章 HTML
+文件沿用 `/api/publications/{type}/{id}/pdf/{version}/{sha256}/file`。`GET` 下载，`HEAD` 只读响应头，合法的单段 `Range` 请求可返回 `206`。只读元数据也可请求 `/api/publications/{type}/{id}/pdf`。这里的 `type` 为 `article` 或 `book`。
 
-`body` 的封装可能随发布格式变化。下面是当前阅读稿的提取方式。优先使用已完成的 Markdown 渲染结果。
-
-| 封装标记 | 读取方式 |
-| --- | --- |
-| `[[RIN_MARKDOWN_RENDER]]` 至 `[[/RIN_MARKDOWN_RENDER]]` | 区块内为 Base64URL。按 UTF-8 解码，解析 JSON，取 `result.inline.pages[0].fragment` |
-| `[[RIN_WRITER]]` 至 `[[/RIN_WRITER]]` | 没有上述区块时，取这对标记内的 HTML。LaTeX 和 Typst 作品常用此格式 |
-| `data-rin-pdf` | 当前阅读稿是 PDF 占位，切换到 PDF 阅读 |
-| `RIN_SOURCE`、`RIN_MARKDOWN_SOURCE` | 源码区块，跳过 |
-
-读取 Markdown 时检查 `result.inline.state === "final"`、`contentKind === "markdown"`、`bundleHash === result.resultHash`，且只有一页、`fragmentFormat === "html"`。未知格式不要猜测。可提供已验证的 PDF 或原文链接。
-
-[示例脚本](https://rinspace.com/docs/examples/personal-site.mjs) 的 `articleHTML` 实现了区块提取。`work` 命令把文章 HTML 放在 `html` 中，纯 PDF 作品返回 `pdfOnly: true` 和 `pdf`。这两个输出字段由示例生成。
-
-## 书籍分页
+[示例脚本](https://rinspace.com/docs/examples/personal-site.mjs)核对作者、版本、长度与摘要后才输出文件。先写入临时文件，确认成功再替换。
 
 ```bash
-# 第一节
-curl -fsS 'https://rinspace.com/api/books/289/read' -o first.json
-
-# 下一节。最后一节没有 next
-section=$(node -p "require('./first.json').next?.id ?? ''")
-if [ -n "$section" ]; then
-  curl -fsSG 'https://rinspace.com/api/books/289/read' \
-    --data-urlencode "section=$section" -o second.json
-fi
+node personal-site.mjs lunifans pdf 11274 > article.tmp && mv article.tmp article.pdf
 ```
 
-`GET /api/books/{id}/read` 首次省略 `section`。读取下一节时请求 `GET /api/books/{id}/read?section={next.id}`，对 `next.id` 做 URL 编码。
-
-| 响应字段 | 用法 |
-| --- | --- |
-| `post` | 作品信息，核对 `post.id`、`post.authorUid` 和 `post.status` |
-| `page.id`、`page.text`、`page.level`、`page.html` | 当前阅读单元的编号、标题、层级和正文 |
-| `pageIndex`、`pageCount` | 从 0 开始的阅读单元序号、总数。与 PDF 页码相互独立 |
-| `previous.id`、`next.id` | 前后阅读单元的编号。到达边界时相应对象可省略 |
-| `toc[]` | 目录项含 `id`、`text`、`level`。一节里可能有多个标题 |
-| `publicationCommit` | 本次读取的发布提交，用于检查是否跨版本 |
-
-整本同步时沿 `next.id` 读取，直到没有下一节。`section` 无法定位时可能回到第一节。按 `page.id` 去重，核对返回编号与请求一致，最后检查取得的单元数等于 `pageCount`。提交变化、重复或缺页时停止，从第一节重取。
-
-目录定位可传 `toc[].id`，再滚动到正文中同名锚点。整本合为一页时，给重复的 HTML `id` 加章节前缀，同步修改 `href="#…"`。目录条数不能用来计算请求次数。
+文件请求会重新校验可见性。收到 `409` 时刷新作品详情，使用新地址。收到 `404` 时重新检查公开列表。页面可用 PDF.js 阅读，按版本保存进度。[按页分享示例](https://lunifans.com/b/289/?view=pdf#page=6)中的 `view` 和 `page` 由个人站处理。
 
 ## 图片与公式
 
@@ -83,25 +89,3 @@ https://rinspace.com/repos/b/{id}/raw/commit/{publicationCommit}/assets/figure.p
 将 HTML 当成不可信输入。用允许清单保留正文、表格、链接、脚注、数学标签和配图，移除脚本、事件属性、危险链接与未经审核的样式。下载图片时限制来源、格式和大小，检查重定向。SVG 放在图片元素中。
 
 已有 MathJax 排版的正文还需要对应的样式和字体。延迟公式可从 `data-rin-math-source` 读取并用禁用信任模式的 KaTeX 渲染。可参考[正文清洗和公式处理示例](https://github.com/lunifans/lunifans/blob/0a65f8f7e409bab70f40604d3cf970dc1854860c/scripts/content.mjs)。
-
-## PDF
-
-`GET /api/publications/{kind}/{id}/pdf` 返回当前公开版本。文章在列表里叫 `blog`，这里用 **`article`**。书籍用 **`book`**。
-
-```bash
-curl -fsS 'https://rinspace.com/api/publications/article/11274/pdf'
-curl -fsS 'https://rinspace.com/api/publications/book/289/pdf'
-```
-
-| 字段 | 用法 |
-| --- | --- |
-| `id`、`kind`、`title` | 作品编号、类型和标题 |
-| `version`、`sha256` | 与详情中 `publicationPdf` 的两个字段逐一比对 |
-| `mediaType`、`bytes`、`pages` | `application/pdf`、文件字节数、PDF 总页数 |
-| `fileUrl` | 当前版本的站内相对路径，原样使用 |
-
-文件路径为 `/api/publications/{kind}/{id}/pdf/{version}/{sha256}/file`。用 `new URL(meta.fileUrl, 'https://rinspace.com')` 补全。`GET` 获取二进制，`HEAD` 只取响应头，合法的单段 `Range` 请求可返回 `206`。跨域脚本不一定能读到 `Content-Range`。
-
-- 页面可用 PDF.js 显示文件。下载完整文件后核对 `bytes` 和 SHA-256。浏览器的 `crypto.subtle` 需要安全上下文，个人站应启用 HTTPS。
-- `404` 时移除该版本的入口。`409` 表示版本已变化，重新取详情和元数据。`503` 时稍后重试，保留可读的 HTML。
-- 文件访问会重新检查公开状态。按需加载，并按版本保存阅读进度。`/b/289?view=pdf#page=6` 是[个人站的分享示例](https://lunifans.com/b/289/?view=pdf#page=6)，其中 `view` 和 `page` 由个人站阅读器处理。
