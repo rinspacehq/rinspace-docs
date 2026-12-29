@@ -1,0 +1,93 @@
+---
+title: 公开推文 API
+description: 用表世界 UID 查到里世界账号，读取公开推文、配图、回复关系和单条详情。
+---
+
+这些接口均可匿名 `GET`，基地址为 `https://rinspace.com`。先用[资料接口](./index.mdx#作者资料)取得 `user.id`。
+
+| 编号 | 从哪里取得 | 用在哪里 |
+| --- | --- | --- |
+| `uid` | 表世界资料的 `id` | 推文摘要接口 |
+| `accountId` | 摘要响应的 `accountId` | 里世界完整推文列表 |
+| `statusId` | 每条推文自己的 `id` | 单条详情、个人站 `/p/{statusId}` |
+
+三个编号都按字符串保存，不能互换。
+
+## 推文摘要
+
+`GET /api/social/accounts/{uid}/statuses` 适合只展示近期推文的首页。首次不传游标。
+
+```bash
+uid=$(node -p "require('./home.json').user.id")
+curl -fsS "https://rinspace.com/api/social/accounts/$uid/statuses" -o recent.json
+```
+
+`home.json` 由[首页示例](./index.mdx)生成。`recent.json` 中的 `accountId` 是里世界账号编号。`items` 是本页推文。若有 `nextMaxId`，将它作为下一次请求的 `max_id`，为空时结束。即使筛选后没有保留任何推文，也要根据原始响应里的游标决定是否继续。
+
+| `items[]` 字段 | 含义 |
+| --- | --- |
+| `id`、`url`、`createdAt` | 推文编号、原文链接、发布时间 |
+| `content`、`spoilerText`、`visibility` | HTML 正文、内容警告、可见性 |
+| `media[]` | 附件含 `type`、`url`、`previewUrl` 和可选的 `description` |
+| `repliesCount`、`reblogsCount`、`favouritesCount` | 回复、转发和喜欢数 |
+
+摘要缺少完整的回复、转发和敏感标记。需要筛选原创或保留作者连续发布的内容时，使用下方完整接口。若摘要接口返回 `404` 且`error.code` 为 `social.identity_unbound`，跳过推文栏目，文章与书籍仍可独立同步。
+
+## 完整推文
+
+`GET /api/v1/accounts/{accountId}/statuses` 返回 **JSON 数组**，使用 Mastodon 字段名。
+
+```bash
+account=$(node -p "require('./recent.json').accountId")
+curl -fsSG "https://rinspace.com/api/v1/accounts/$account/statuses" \
+  -d 'limit=40&exclude_replies=true&exclude_reblogs=true' -o timeline.json
+```
+
+| 参数 | 用法 |
+| --- | --- |
+| `limit` | 单页条数，示例使用 `40` |
+| `exclude_reblogs=true` | 排除转发 |
+| `exclude_replies=true` | 排除对其他人的回复，仍可能包含作者回复自己的推文 |
+| `max_id` | 向更早的时间翻页。首次省略 |
+
+可跟随响应头 `Link` 中的 `rel="next"`，或将**原始数组最后一条**的 `id` 用作下一页的 `max_id`，直到返回空数组。按 `id` 去重。遇到重复游标时停止，避免循环请求。
+
+用上面生成的两个文件筛选本人公开原创。保存为 `originals.cjs` 后运行 `node originals.cjs`。
+
+```js
+const { accountId } = require('./recent.json')
+const timeline = require('./timeline.json')
+const originals = timeline.filter(t =>
+  t.account?.id === accountId &&
+  t.visibility === 'public' &&
+  !t.reblog &&
+  !t.in_reply_to_id
+)
+console.log(originals.map(t => '/p/' + t.id))
+```
+
+若要保留作者的自回复，将最后一项条件改为 `(!t.in_reply_to_id || t.in_reply_to_account_id === accountId)`。[示例脚本](https://rinspace.com/docs/examples/personal-site.mjs) 的 `posts` 命令采用这种方式。
+
+| 完整推文字段 | 展示方式 |
+| --- | --- |
+| `id`、`created_at`、`edited_at`、`url` | 固定地址使用 `id`，用时间显示发布时间和编辑状态 |
+| `content` | HTML 正文。清洗后保留段落、换行和安全链接 |
+| `media_attachments[]` | 按原顺序展示附件。`type=image` 为图片，`preview_url` 为预览地址，`url` 为原图，`description` 用作替代文字 |
+| `spoiler_text`、`sensitive` | 有警告或敏感标记时先折叠，避免把隐藏文字和图片写入公开预览、搜索摘要与 RSS |
+| `visibility`、`account.id` | 只收录 `public` 且作者编号相符的推文 |
+| `reblog`、`in_reply_to_id`、`in_reply_to_account_id` | 转发对象、回复目标推文、回复目标账号 |
+
+`content` 为空时也要检查附件，纯图片推文应保留。示例把 `content` 映射为 `html`，把 `media_attachments` 映射为 `media`，不会自动清洗 HTML 或折叠内容。
+
+## 单条推文
+
+`GET /api/v1/statuses/{statusId}` 返回一个完整推文对象。下面读取列表中第一条推文，列表为空时跳过。
+
+```bash
+status_id=$(node -p "require('./timeline.json')[0]?.id ?? ''")
+if [ -n "$status_id" ]; then
+  curl -fsS "https://rinspace.com/api/v1/statuses/$status_id" -o post.json
+fi
+```
+
+生成 `/p/{statusId}` 时再次核对作者和可见性。若全文已在列表中，无需逐条重复请求。重新构建时移除已删除、已转为非公开或不再满足筛选条件的页面和附件。
