@@ -1,135 +1,114 @@
 ---
 title: 个人主页 API
-description: 用芥子环用户名生成个人站的资料、文章目录和书架，再按需读取正文、PDF 和推文。
+description: 用一个用户名读取公开资料、文章、书籍和推文，在静态网站展示正文与 PDF。
 ---
 
-以下接口均使用 `https://rinspace.com`，公开内容可匿名 `GET`。在静态站构建时取数，无需 API 密钥、Cookie 或登录。
+芥子环公开 API v1 的根地址是 `https://rinspace.com/api/public/v1`。所有请求使用 `GET`，无需登录、密钥或 Cookie。可将 [OpenAPI 3.1 文件](https://rinspace.com/api/public/v1/openapi.json)导入接口工具，查看参数和返回类型。
 
-## 生成第一个主页数据文件
+## 生成主页数据
 
-安装 Node.js 22 或更高版本，下载[示例脚本](https://rinspace.com/docs/examples/personal-site.mjs)。个人资料页为 `https://rinspace.com/@lunifans` 时，用户名填 `lunifans`。
+用 Node.js 22 或更高版本运行[示例脚本](https://rinspace.com/docs/examples/personal-site.mjs)。把 `lunifans` 换成个人资料页 `/@用户名` 中的账号名。
 
 ```bash
 curl -fsSLo personal-site.mjs https://rinspace.com/docs/examples/personal-site.mjs
 node personal-site.mjs lunifans > home.json
-```
-
-`home.json` 有三个字段。用 `user` 显示署名，遍历 `articles` 和 `books` 生成列表。每项的 `path` 是示例为个人站生成的地址，需要在自己的站点创建对应页面。
-
-```bash
-# 文章或书籍，编号来自 home.json
-node personal-site.mjs lunifans work 11274 > article.json
-node personal-site.mjs lunifans work 289 > book.json
-
-# 公开推文和校验过的 PDF 文件
 node personal-site.mjs lunifans posts > posts.json
-node personal-site.mjs lunifans pdf 11274 > article.pdf
 ```
 
-后面四条命令演示不同用法。换作者时也要换作品编号。`work` 输出的 `html` 或 `pages[].html` 和 `posts` 输出的 `html` 是待清洗的 HTML。构建时只将处理后的页面放入发布目录。命令失败会以非零状态退出，先写临时目录，成功后再替换旧文件。
+`home.json` 包含 `user`、`articles` 和 `books`。`posts.json` 包含公开推文全文与配图。脚本为每项增加个人站的 `path`。用它生成静态页面，标题变更后地址不变。可参考 [Lunifans 个人站](https://lunifans.com/)和[建站源码](https://github.com/lunifans/lunifans)。
 
 ## 接口一览
 
-路径中的花括号代表要替换的参数。除图片和 PDF 文件外，响应为 JSON。
+下表路径相对于 API 根地址。集合名参考 [AIP-122](https://google.aip.dev/122) 使用复数，响应中的 `type` 用单数。
 
-| 需要的内容 | GET 路径 |
-| --- | --- |
-| [作者资料](#作者资料) | `/api/personal/user/info?username={username}` |
-| [作品列表](#作品列表) | `/api/content?username={username}&type={type}` |
-| [作品详情和文章正文](./works.mdx) | `/api/content/{id}` |
-| [书籍正文](./works.mdx#书籍分页) | `/api/books/{id}/read` |
-| [PDF 版本与文件](./works.mdx#pdf) | `/api/publications/{kind}/{id}/pdf`，再取 `fileUrl` |
-| [正文配图](./works.mdx#图片与公式) | `/api/content/{id}/render-assets/{resultHash}/{imageHash}` |
-| [推文摘要与里世界账号](./posts.mdx) | `/api/social/accounts/{uid}/statuses` |
-| [完整推文列表](./posts.mdx#完整推文) | `/api/v1/accounts/{accountId}/statuses` |
-| [单条推文](./posts.mdx#单条推文) | `/api/v1/statuses/{statusId}` |
+| 数据 | 路径 | 个人站示例 |
+| --- | --- | --- |
+| 作者资料 | `/users/{username}` | `/` |
+| 文章列表 | `/users/{username}/articles` | `/articles` |
+| [文章正文](./works.mdx#文章) 和 [PDF](./works.mdx#pdf) | `/articles/{id}` | `/a/11274` |
+| 书籍列表 | `/users/{username}/books` | `/books` |
+| [书籍各节与 PDF](./works.mdx#书籍) | `/books/{id}` | `/b/289` |
+| [公开推文](./posts.mdx) | `/users/{username}/posts` | `/posts` |
+| [单条推文](./posts.mdx#单条推文) | `/posts/{id}` | `/p/{id}` |
 
 ## 作者资料
 
 ```bash
-curl -fsSG 'https://rinspace.com/api/personal/user/info' \
-  --data-urlencode 'username=lunifans'
+curl -fsS https://rinspace.com/api/public/v1/users/lunifans
 ```
 
-响应直接是用户对象。`username` 使用账号名，去掉开头的 `@`。昵称可能重复。
-
-| 字段 | 用法 |
+| 字段 | 用途 |
 | --- | --- |
-| `id` | 表世界 UID，和作品的 `authorUid` 核对，也用于查询推文摘要 |
-| `username`、`display_name` | 账号名、展示昵称 |
-| `avatar`、`cover_url` | 头像、个人封面地址 |
-| `bio`、`location`、`website` | 纯文本简介、所在地、个人网站，空值可省略 |
-| `follow_count`、`following_count` | 粉丝数、已关注人数 |
+| `id`、`username`、`displayName` | 公开用户 ID、账号名、昵称 |
+| `avatarUrl`、`coverUrl` | 头像、主页封面 |
+| `bio`、`location`、`website` | 简介、所在地、个人网站 |
+| `followersCount`、`followingCount` | 粉丝数、关注数 |
 
-资料和列表的响应结构不同。以下为虚构的字段示例，省略了部分字段。
-
-```json
-{
-  "id": "90071992547409931",
-  "username": "writer",
-  "display_name": "小满"
-}
-```
-
-账号、作品和推文的数字编号都按**字符串**保存。JavaScript 的 `Number` 会丢失长编号的末位。长期同步同一作者时，可在构建环境设置 `RINSPACE_UID` 为首次确认的 `user.id`。示例会在用户名对应的 UID 改变时停止。
+用 `user.id` 核对每项的 `authorId`。账号、作品、标签和推文的 ID 均按字符串保存，避免 JavaScript 转为数字时丢失精度。长期同步可把首次确认的用户 ID 写入环境变量 `RINSPACE_UID`，账号名对应的用户变更时脚本会停止。
 
 ## 作品列表
 
 ```bash
-curl -fsSG 'https://rinspace.com/api/content' \
-  --data-urlencode 'username=lunifans' \
-  -d 'type=blog&order=newest&page=1&size=20'
+curl -fsS 'https://rinspace.com/api/public/v1/users/lunifans/articles?pageSize=10'
+curl -fsS 'https://rinspace.com/api/public/v1/users/lunifans/books?pageSize=10'
 ```
 
-| 参数 | 取值 |
-| --- | --- |
-| `username` | 资料接口返回的账号名。省略会失去作者筛选 |
-| `type` | 文章用 `blog`，书籍用 `book`，分别请求 |
-| `order` | `newest` 按创建时间倒序。按发布时间展示时，取齐后按 `publishedAt` 排序 |
-| `page` | 页码，从 `1` 开始 |
-| `size` | 每页条数，默认 `20`，最多 `50` |
+每项有 `id`、`authorId`、`type`、`title`、`excerpt`、`coverUrl`、`tags`、`publishedAt` 和 `updatedAt`。标签包含 `id`、`slug` 和 `displayName`。时间采用 RFC 3339。列表按编号降序排列，需要按发布日期展示时可在取完所有页后按 `publishedAt` 排序。
 
-同一作者的列表响应节选如下。
+## 翻页
 
-```json
-{
-  "page": 1,
-  "pageSize": 20,
-  "count": 1,
-  "items": [
-    {
-      "id": "42",
-      "authorUid": "90071992547409931",
-      "type": "blog",
-      "status": "published",
-      "title": "月相观察"
-    }
-  ]
+文章、书籍和推文共用一套[令牌分页规则](https://google.aip.dev/158)。`pageSize` 默认 20，传 0 使用默认值，超过 30 按 30 处理。首个请求省略 `pageToken`。把响应的 `nextPageToken` 原样传给下一次请求，直到该字段消失。即使某页 `items` 为空，也可能有下一页。
+
+```js
+async function* list(username, collection) {
+  const base = 'https://rinspace.com/api/public/v1';
+  const url = new URL(base + '/users/' + encodeURIComponent(username) + '/' + collection);
+  url.searchParams.set('pageSize', '30');
+  for (;;) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const page = await res.json();
+    yield* page.items;
+    if (!page.nextPageToken) return;
+    url.searchParams.set('pageToken', page.nextPageToken);
+  }
+}
+
+for await (const article of list('lunifans', 'articles')) {
+  console.log(article.id, article.title);
 }
 ```
 
-响应的 `items` 是本页作品，`count` **只统计本页**。从第一页开始，`items.length < pageSize` 时结束，否则将 `page` 加一。刚好整页时要再请求一页。按 `id` 去重，重复整页时停止并检查。
+令牌只适用于同一作者的同一列表。每轮同步从首页开始，按 ID 去重。
 
-| `items[]` 的字段 | 用法 |
-| --- | --- |
-| `id`、`type`、`authorUid`、`status` | 只收录 `authorUid === user.id`、类型相符且 `status === "published"` 的作品 |
-| `title`、`excerpt`、`coverUrl` | 作品标题、简介、封面。作品封面字段用驼峰写法 |
-| `tag_items[]` | `tag_id` 是编号，`slug_name` 是短名，`display_name` 用于展示 |
-| `createdAt`、`publishedAt`、`updatedAt` | 创建、发布、更新时间 |
-| `readCount`、`commentCount`、`favoriteCount`、`shareCount` | 阅读、评论、收藏、转发次数 |
+## 同步与错误
 
-## 生成固定地址
+保存成功响应的 `ETag`，下次请求同一地址时用 `If-None-Match` 回传。收到 `304` 时复用上次响应。完整同步成功后再替换旧站，同时清理已撤回的页面、配图、搜索索引和 RSS 条目。
 
-| 内容 | 个人站路径 | 编号来源 |
+v1 的业务错误按 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) 使用 `application/problem+json`。程序可读取 `status` 和 `code`。
+
+```json
+{"type":"about:blank","title":"Bad Request","status":400,"code":"invalid_parameter"}
+```
+
+| HTTP | `code` | 处理 |
 | --- | --- | --- |
-| 文章 | `/a/{id}` | `type=blog` 的作品 `id` |
-| 书籍 | `/b/{id}` | `type=book` 的作品 `id` |
-| 推文 | `/p/{statusId}` | 推文本身的 `id` |
+| 400 | `invalid_parameter` | 检查账号名、编号、分页参数或令牌所属列表 |
+| 404 | `not_found` | 当前没有该公开资源，刷新列表 |
+| 409 | `edition_changed` | 版本切换中，重新读取详情 |
+| 429 | `rate_limited` | 降低并发，延迟重试 |
+| 503 | `unavailable` | 稍后重试，保留上次成功构建 |
 
-标题改变时保留原路径。只把已收录的作品链接改成站内链接。可参考 [Lunifans 个人站](https://lunifans.com/) 和[建站源码](https://github.com/lunifans/lunifans/tree/0a65f8f7e409bab70f40604d3cf970dc1854860c)。
+## 从旧接口迁移
 
-## 同步与异常
+新建站点统一使用 `article`、`book`、`post`。已有脚本可以分步切换。
 
-- 只同步自己或获准转载的内容。使用公开字段白名单，个人网站链接只接受 `https:` 或 `http:`。
-- 每次用完整列表重建页面、搜索索引和 RSS，移除已撤回的内容及不再使用的图片。作品改为非公开后，静态站要等重新发布才会同步。
-- `400` 检查参数。`404` 表示当前匿名请求取不到该资源。`409` 重新读取版本。`429` 降低请求频率，遵循 `Retry-After`。网络超时或 `5xx` 可稍后重试，不能当成空列表覆盖网站。
+| 旧调用或字段 | v1 |
+| --- | --- |
+| `/api/personal/user/info?username=…` | `/users/{username}`，字段改为 `displayName`、`avatarUrl`、`coverUrl` |
+| `/api/content?type=blog` | `/users/{username}/articles`，类型为 `article` |
+| `authorUid`、`tag_items[].display_name` | `authorId`、`tags[].displayName` |
+| 从 `body` 提取标记，逐节请求书籍 | 直接使用 `html` 或 `sections[].html`，同一响应包含可用的 `pdf` |
+| 查询里世界账号后再请求推文 | `/users/{username}/posts` 和 `/posts/{id}` |
+
+旧版 `/api/content` 列表也接受 `type=article` 并返回 `article`。原来的 `type=blog`、未指定类型的列表和旧详情保留原有类型值。
